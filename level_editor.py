@@ -1,5 +1,6 @@
 import bpy
 import math
+import bpy_extras
 
 # ブレンダーに登録するアドオン情報
 bl_info = {
@@ -50,40 +51,72 @@ class MYADDON_OT_create_ico_sphere(bpy.types.Operator):
         return {'FINISHED'}
 
 # オペレータシーン出力
-class MYADDON_OT_export_scene(bpy.types.Operator):
+class MYADDON_OT_export_scene(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_idname = "myaddon.myaddon_ot_export_scene"
     bl_label = "シーン出力"
     bl_description = "シーン情報をexportします"
+    filename_ext = ".scene"
+
+    def write_and_print(self, file, str):
+        print(str)
+
+        file.write(str)
+        file.write("\n")
+
+    def export(self):
+        """ファイルに出力"""
+        print("シーン情報出力開始... %r" % self.filepath)
+
+        # ファイルをテキスト形式で書きだし用に開く
+        with open(self.filepath, 'wt', encoding='utf-8') as file:
+            file.write("SCENE\n\n")
+
+            # シーン内の全オブジェクトについて処理を書き込む
+            for object in bpy.context.scene.objects:
+
+                # 親オブジェクトがあるものはスキップ
+                if(object.parent):
+                    continue
+
+                # シーン直下のオブジェクトをルートノードとし、再起関数で走査
+                self.parse_scene_recursive(file, object, 0)
+
+    def  parse_scene_recursive(self, file, object, level):
+        """シーン解析用再起関数"""
+    
+        # 深さ分インデントする
+        indent = ''
+        for i in range(level):
+            indent += " \t"
+
+        # オブジェクト名書き込み
+        self.write_and_print(file, indent + object.type + " - " + object.name)
+        trans, rot, scale = object.matrix_local.decompose()
+        # 回転をQuaternionからEulerに変換
+        rot = rot.to_euler()
+        # ラジアンから度数法に変換
+        rot.x = math.degrees(rot.x) 
+        rot.y = math.degrees(rot.y)
+        rot.z = math.degrees(rot.z)
+        # トランスフォーム情報を表示
+        self.write_and_print(file, indent + "Trans(%f, %f, %f)" % (trans.x, trans.y, trans.z))
+        self.write_and_print(file, indent + "Rot(%f, %f, %f)" % (rot.x, rot.y, rot.z))
+        self.write_and_print(file, indent + "Scale(%f, %f, %f)" % (scale.x, scale.y, scale.z))
+        if object.parent:
+            self.write_and_print(file, indent + "Parent: " + object.parent.name)
+        
+        self.write_and_print(file, "")   
+
+        # 子ノードへ進む
+        for child in object.children:
+            self.parse_scene_recursive(file, child, level + 1)
 
     # メニューを実行したときに呼ばれるコールバック関数
     def execute(self, context):
-
         print("シーン情報をexportします")
-
-        # シーン内の全オブジェクトについて
-        for object in bpy.context.scene.objects:
-            print(object.type + " - " + object.name)
-
-            # ローカルトランスフォームから平行移動、回転、スケールを取得
-            trans, rot, scale = object.matrix_local.decompose()
-            #　回転をQuaternionからEulerに変換
-            rot = rot.to_euler()
-            # ラジアンから度数法に変換
-            rot.x = math.degrees(rot.x)
-            rot.y = math.degrees(rot.y)
-            rot.z = math.degrees(rot.z)
-            # 取得した情報を表示
-            print("Trans(%f, %f, %f)" % (trans.x, trans.y, trans.z))
-            print("Rot(%f, %f, %f)" % (rot.x, rot.y, rot.z))
-            print("Scale(%f, %f, %f)" % (scale.x, scale.y, scale.z))
-            # 親オブジェクトの名前を表示
-            if object.parent:
-                print("Parent: " + object.parent.name)
-            print()
-
+        self.export()
         print("シーン情報をexportしました")
         self.report({'INFO'}, "シーン情報をexportしました")
-
         return {'FINISHED'}
 
 # トップバーの拡張メニュー
