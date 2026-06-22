@@ -4,6 +4,7 @@ import bpy_extras
 import gpu
 import gpu_extras.batch
 import copy
+import mathutils
 
 # ブレンダーに登録するアドオン情報
 bl_info = {
@@ -18,10 +19,6 @@ bl_info = {
     "tracker_url":"",
     "category":"Object"
 }
-
-# # テスト項目描画
-# def draw_menu_manual(self, context):
-#     self.layout.operator("wm.url_open_preset", text="Manual", icon="HELP")
 
 # オペレータ 頂点を伸ばす
 class MYADDON_OT_stretch_vertex(bpy.types.Operator):
@@ -174,27 +171,16 @@ class TOPBAR_MT_my_menu(bpy.types.Menu):
 
     # サブメニューの描画
     def draw(self,context):
-        pass
         # # トップバーのエディターメニューに項目を追加
-        # self.layout.operator(MYADDON_OT_stretch_vertex.bl_idname,text = MYADDON_OT_stretch_vertex.bl_label)
-        # self.layout.operator(MYADDON_OT_create_ico_sphere.bl_idname,text = MYADDON_OT_create_ico_sphere.bl_label)
-        # self.layout.operator(MYADDON_OT_export_scene.bl_idname,text = MYADDON_OT_export_scene.bl_label)
+        self.layout.operator(MYADDON_OT_stretch_vertex.bl_idname,text = MYADDON_OT_stretch_vertex.bl_label)
+        self.layout.operator(MYADDON_OT_create_ico_sphere.bl_idname,text = MYADDON_OT_create_ico_sphere.bl_label)
+        self.layout.operator(MYADDON_OT_export_scene.bl_idname,text = MYADDON_OT_export_scene.bl_label)
 
     # 既存のメニューにサブメニューを追加
     def submenu(self, context):
 
         # ID指定でサブメニューを追加
         self.layout.menu(TOPBAR_MT_my_menu.bl_idname)
-
-# Blenderにクラスを登録
-classes=(
-    MYADDON_OT_stretch_vertex,
-    MYADDON_OT_create_ico_sphere,
-    MYADDON_OT_export_scene,
-    # TOPBAR_MT_my_menu,
-    MYADDON_OT_add_filename,
-    OBJECT_PT_file_name
-)
 
 # コライダー描画
 class DrawCollider:
@@ -203,6 +189,7 @@ class DrawCollider:
     handle = None
 
     # 3Dビューに登録する描画関数
+    @staticmethod
     def draw_collider():
         # 頂点データ
         vertices = {"pos":[]}
@@ -266,6 +253,33 @@ class DrawCollider:
         # 描画
         batch.draw(shader)
 
+# オペレータ カスタムプロパティ['collider']を追加
+class MYADDON_OT_add_collider(bpy.types.Operator):
+    bl_idname = "myaddon.myaddon_ot_add_collider"
+    bl_label = "コライダーを追加"
+    bl_description = "コライダーをカスタムプロパティに追加する"
+    bl_options = {'REGISTER','UNDO'}
+
+    def execute(self, context):
+
+        # ['collider'] カスタムプロパティを追加
+        context.object["collider"] = "BOX"
+        context.object["collider_center"] = mathutils.Vector((0.0, 0.0, 0.0))
+        context.object["collider_size"] = mathutils.Vector((2.0, 2.0, 2.0))
+
+        return {'FINISHED'}
+
+# Blenderにクラスを登録
+classes=(
+    MYADDON_OT_stretch_vertex,
+    MYADDON_OT_create_ico_sphere,
+    MYADDON_OT_export_scene,
+    TOPBAR_MT_my_menu,
+    MYADDON_OT_add_filename,
+    OBJECT_PT_file_name,
+    MYADDON_OT_add_collider
+)
+
 # Add-on有効時コールバック
 def register():
     # Blenderにクラスを登録
@@ -273,7 +287,7 @@ def register():
         bpy.utils.register_class(cls)
     
     # メニューに項目を追加
-    # bpy.types.TOPBAR_MT_editor_menus.append(TOPBAR_MT_my_menu.submenu)
+    bpy.types.TOPBAR_MT_editor_menus.append(TOPBAR_MT_my_menu.submenu)
 
     # 3Dビューに描画関数を登録
     DrawCollider.handle = bpy.types.SpaceView3D.draw_handler_add(DrawCollider.draw_collider, (), 'WINDOW', 'POST_VIEW')
@@ -282,7 +296,7 @@ def register():
 # Add-on無効時コールバック
 def unregister():
     # メニューから項目を削除
-    # bpy.types.TOPBAR_MT_editor_menus.remove(TOPBAR_MT_my_menu.submenu)
+    bpy.types.TOPBAR_MT_editor_menus.remove(TOPBAR_MT_my_menu.submenu)
     # 3Dビューの描画関数を削除
     bpy.types.SpaceView3D.draw_handler_remove(DrawCollider.handle, 'WINDOW')
     # Blenderからクラスを削除
